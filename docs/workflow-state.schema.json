@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/workflow-state.json",
+  "title": "Agentic SDLC Workflow State",
+  "type": "object",
+  "required": [
+    "workflow_id",
+    "scenario",
+    "request",
+    "requirement_version",
+    "status",
+    "stage_records",
+    "approvals",
+    "metrics"
+  ],
+  "properties": {
+    "workflow_id": {"type": "string", "pattern": "^wf-[a-f0-9]{12}$"},
+    "scenario": {"enum": ["greenfield", "brownfield", "ambiguous"]},
+    "request": {"type": "string", "minLength": 1},
+    "requirement_version": {"type": "integer", "minimum": 1},
+    "status": {
+      "enum": [
+        "CREATED",
+        "RUNNING",
+        "NEEDS_CLARIFICATION",
+        "WAITING_FOR_APPROVAL",
+        "SUCCEEDED",
+        "FAILED",
+        "ROLLED_BACK",
+        "SAFE_STOPPED"
+      ]
+    },
+    "normalized_requirement": {"type": "object"},
+    "assumptions": {"type": "array", "items": {"type": "string"}},
+    "open_questions": {"type": "array", "items": {"type": "string"}},
+    "selected_files": {"type": "array", "items": {"type": "object"}},
+    "decisions": {"type": "array", "items": {"type": "object"}},
+    "task_graph": {"type": "array", "items": {"type": "object"}},
+    "stage_records": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status", "attempts"],
+        "properties": {
+          "status": {"type": "string"},
+          "attempts": {"type": "integer", "minimum": 0},
+          "input_fingerprint": {"type": ["string", "null"]},
+          "output_artifact_id": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gate", "decision", "actor", "reason", "requirement_version"]
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": ["retry_count", "rollback_count", "replanning_count", "tool_call_count"]
+    }
+  }
+}
+

@@ -1,0 +1,166 @@
+openapi: 3.1.0
+info:
+  title: Agentic Assessment URL Shortener API
+  version: 1.0.0
+  description: Create, redirect, inspect, analyze, and disable short links.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: Service and database are ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status: {type: string, const: ok}
+                  database: {type: string, const: ready}
+  /api/urls:
+    post:
+      operationId: createShortUrl
+      security: [{ApiKeyAuth: []}]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateUrlRequest"}
+      responses:
+        "201": {$ref: "#/components/responses/UrlCreated"}
+        "200":
+          description: Idempotent replay
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UrlDetails"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+  /api/urls/{shortCode}:
+    parameters:
+      - $ref: "#/components/parameters/ShortCode"
+    get:
+      operationId: getUrlDetails
+      security: [{ApiKeyAuth: []}]
+      responses:
+        "200":
+          description: Link details
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UrlDetails"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      operationId: disableUrl
+      security: [{ApiKeyAuth: []}]
+      responses:
+        "204": {description: Link disabled}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "410": {$ref: "#/components/responses/Error"}
+  /api/urls/{shortCode}/analytics:
+    parameters:
+      - $ref: "#/components/parameters/ShortCode"
+    get:
+      operationId: getUrlAnalytics
+      security: [{ApiKeyAuth: []}]
+      responses:
+        "200":
+          description: Aggregate and recent click analytics
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Analytics"}
+        "401": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /{shortCode}:
+    parameters:
+      - $ref: "#/components/parameters/ShortCode"
+    get:
+      operationId: redirectShortUrl
+      security: []
+      responses:
+        "302":
+          description: Redirect to the original URL and record a click
+          headers:
+            Location:
+              required: true
+              schema: {type: string, format: uri}
+        "404": {$ref: "#/components/responses/Error"}
+        "410": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Optional in local development; required when configured and in production.
+  parameters:
+    ShortCode:
+      in: path
+      name: shortCode
+      required: true
+      schema: {type: string, pattern: "^[A-Za-z0-9_-]{4,32}$"}
+  schemas:
+    CreateUrlRequest:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: {type: string, format: uri, maxLength: 2048}
+        custom_alias: {type: [string, "null"], pattern: "^[A-Za-z0-9_-]{4,32}$"}
+        expires_at: {type: [string, "null"], format: date-time}
+    UrlDetails:
+      type: object
+      required: [short_code, short_url, original_url, created_at, expires_at, is_active, click_count]
+      properties:
+        short_code: {type: string}
+        short_url: {type: string, format: uri}
+        original_url: {type: string, format: uri}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: [string, "null"], format: date-time}
+        is_active: {type: boolean}
+        click_count: {type: integer, minimum: 0}
+    Analytics:
+      type: object
+      required: [short_code, click_count, recent_clicks, created_at, expires_at, is_active]
+      properties:
+        short_code: {type: string}
+        click_count: {type: integer, minimum: 0}
+        recent_clicks:
+          type: array
+          maxItems: 10
+          items: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: [string, "null"], format: date-time}
+        is_active: {type: boolean}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            details: {type: object, additionalProperties: true}
+  responses:
+    UrlCreated:
+      description: Short link created
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/UrlDetails"}
+    Error:
+      description: Error response
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
